@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MEDI-AI API Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .test-section { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        .loading { color: #007bff; }
+    </style>
+</head>
+<body>
+    <h1>🧪 MEDI-AI Backend API Test</h1>
+    
+    <div class="test-section info">
+        <h3>Backend Status</h3>
+        <p>Django Server: <span id="serverStatus">Checking...</span></p>
+        <p>API Base URL: <code>http://127.0.0.1:8000</code></p>
+    </div>
+
+    <div class="test-section">
+        <h3>🔍 Test 1: Backend Health Check</h3>
+        <button onclick="testBackendHealth()">Test Backend Connection</button>
+        <div id="healthResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>🧪 Test 2: Medicine Scanner API</h3>
+        <button onclick="testMedicineScannerWithSample()">Test Medicine Scanner</button>
+        <div id="scannerResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>📱 Test 3: Upload Real Image</h3>
+        <input type="file" id="imageInput" accept="image/*">
+        <button onclick="testWithRealImage()">Test with Selected Image</button>
+        <div id="realImageResult"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:8000';
+
+        // Check server status on page load
+        window.onload = function() {
+            checkServerStatus();
+        };
+
+        async function checkServerStatus() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/medi-ai/user/`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    document.getElementById('serverStatus').innerHTML = '<span style="color: green;">✅ Online</span>';
+                } else {
+                    document.getElementById('serverStatus').innerHTML = '<span style="color: orange;">⚠️ Responding but with errors</span>';
+                }
+            } catch (error) {
+                document.getElementById('serverStatus').innerHTML = '<span style="color: red;">❌ Offline</span>';
+            }
+        }
+
+        async function testBackendHealth() {
+            const resultDiv = document.getElementById('healthResult');
+            resultDiv.innerHTML = '<p class="loading">🔄 Testing backend connection...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/backend/user/`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ Backend Health Check Passed</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Response:</strong></p>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            <h4>❌ Backend Health Check Failed</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Error:</strong> ${response.statusText}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Connection Failed</h4>
+                        <p><strong>Error:</strong> ${error.message}</p>
+                        <p>Make sure the Django server is running on port 8000</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function testMedicineScannerWithSample() {
+            const resultDiv = document.getElementById('scannerResult');
+            resultDiv.innerHTML = '<p class="loading">🔄 Testing medicine scanner API...</p>';
+
+            try {
+                // Create a simple test image
+                const canvas = document.createElement('canvas');
+                canvas.width = 200;
+                canvas.height = 100;
+                const ctx = canvas.getContext('2d');
+                
+                // Draw a simple medicine label
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, 200, 100);
+                ctx.fillStyle = 'black';
+                ctx.font = '14px Arial';
+                ctx.fillText('PARACETAMOL', 20, 30);
+                ctx.fillText('500mg', 20, 50);
+                ctx.fillText('Test Medicine', 20, 70);
+
+                // Convert to blob
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+                const testFile = new File([blob], 'test-medicine.jpg', { type: 'image/jpeg' });
+
+                const formData = new FormData();
+                formData.append('image', testFile);
+
+                const response = await fetch(`${API_BASE_URL}/medi-ai/medicine-scanner/`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ Medicine Scanner API Test Passed</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>AI Analysis Result:</strong></p>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    const errorText = await response.text();
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            <h4>❌ Medicine Scanner API Test Failed</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Error:</strong></p>
+                            <pre>${errorText}</pre>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Medicine Scanner Test Failed</h4>
+                        <p><strong>Error:</strong> ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function testWithRealImage() {
+            const imageInput = document.getElementById('imageInput');
+            const resultDiv = document.getElementById('realImageResult');
+
+            if (!imageInput.files[0]) {
+                resultDiv.innerHTML = '<div class="error"><p>Please select an image file first</p></div>';
+                return;
+            }
+
+            const file = imageInput.files[0];
+            resultDiv.innerHTML = `<p class="loading">🔄 Analyzing image: ${file.name} (${(file.size/1024/1024).toFixed(2)}MB)...</p>`;
+
+            try {
+                const formData = new FormData();
+                formData.append('image', file);
+
+                const startTime = Date.now();
+                const response = await fetch(`${API_BASE_URL}/medi-ai/medicine-scanner/`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const endTime = Date.now();
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ Real Image Analysis Completed</h4>
+                            <p><strong>File:</strong> ${file.name}</p>
+                            <p><strong>Processing Time:</strong> ${(endTime - startTime) / 1000}s</p>
+                            <p><strong>AI Analysis Result:</strong></p>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    `;
+                } else {
+                    const errorText = await response.text();
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            <h4>❌ Real Image Analysis Failed</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Error:</strong></p>
+                            <pre>${errorText}</pre>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Real Image Test Failed</h4>
+                        <p><strong>Error:</strong> ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Auto-run basic health check after 1 second
+        setTimeout(() => {
+            testBackendHealth();
+        }, 1000);
+    </script>
+</body>
+</html>
